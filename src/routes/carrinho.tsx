@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { VENDAS_ABERTAS } from "@/lib/vendas";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Trash2, Truck } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
@@ -10,6 +11,7 @@ import { colorImage } from "@/lib/color-images";
 import produtoCartao from "@/assets/gcard-pro-cartoes-stack.jpeg";
 
 export const Route = createFileRoute("/carrinho")({
+  beforeLoad: () => { if (!VENDAS_ABERTAS) throw redirect({ to: "/produtos" }); },
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
   head: () => ({ meta: [{ title: "Carrinho | GCard-PRÓ" }, { name: "robots", content: "noindex" }] }),
   component: Carrinho,

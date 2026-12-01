@@ -210,9 +210,12 @@ async function resolveOrderLine(
   };
 }
 
+import { VENDAS_ABERTAS, MSG_VENDAS_FECHADAS } from "@/lib/vendas";
+
 export const createPendingOrder = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => orderSchema.parse(input))
   .handler(async ({ data }) => {
+    if (!VENDAS_ABERTAS) throw new Error(MSG_VENDAS_FECHADAS);
     if (!(await rateLimitShared(`order:${data.customer.email.toLowerCase()}`, 5, 300_000))) {
       throw new Error("Muitos pedidos seguidos com este e-mail. Aguarde alguns minutos.");
     }
@@ -361,6 +364,7 @@ const cartOrderSchema = z.object({
 export const createCartOrder = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => cartOrderSchema.parse(input))
   .handler(async ({ data }) => {
+    if (!VENDAS_ABERTAS) throw new Error(MSG_VENDAS_FECHADAS);
     if (!(await rateLimitShared(`order:${data.customer.email.toLowerCase()}`, 5, 300_000))) {
       throw new Error("Muitos pedidos seguidos com este e-mail. Aguarde alguns minutos.");
     }

@@ -1,5 +1,6 @@
 import { addToCart, clearStoredCart, getCartItems, removeFromCartAt } from "@/lib/cart";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { VENDAS_ABERTAS } from "@/lib/vendas";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -89,6 +90,7 @@ const KIT_SLUGS = { personalizar: "acrilico-10x10-sem-arte", "personalizar-l": "
 const KIT_QUANTITY = 10;
 
 export const Route = createFileRoute("/comprar")({
+  beforeLoad: () => { if (!VENDAS_ABERTAS) throw redirect({ to: "/produtos" }); },
   validateSearch: searchSchema,
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
   head: async () => {

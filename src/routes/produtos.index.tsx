@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
 import { PRODUCT_IMAGES, catalogQuery, productsFrom } from "@/lib/site-catalog";
+import { VENDAS_ABERTAS, IMG_ESGOTADO } from "@/lib/vendas";
 import produtoCartao from "@/assets/gcard-pro-cartoes-stack.jpeg";
 
 export const Route = createFileRoute("/produtos/")({
@@ -31,8 +32,8 @@ export function ProdutosView({ items }: ProdutosViewProps) {
               {items.map((p) => (
                 <Link key={p.id} to="/produtos/$slug" params={{ slug: p.slug }} className="gl-card" style={{ textDecoration: "none", color: "inherit" }}>
                   <div className="gl-cardimg">
-                    <img src={p.image} alt={p.name} loading="lazy" draggable={false} />
-                    {p.soon && <div className="gp-badges"><span className="gp-badge">Em breve</span></div>}
+                    <img src={p.image} alt={p.name} loading="lazy" draggable={false} style={VENDAS_ABERTAS ? undefined : IMG_ESGOTADO} />
+                    {!VENDAS_ABERTAS ? <div className="gp-badges"><span className="gp-badge">Esgotado</span></div> : p.soon && <div className="gp-badges"><span className="gp-badge">Em breve</span></div>}
                   </div>
                   <div className="col" style={{ gap: 3, padding: "12px 14px 16px", textAlign: "left" }}><b>{p.name}</b><span className="xs muted">{p.format}</span></div>
                 </Link>
