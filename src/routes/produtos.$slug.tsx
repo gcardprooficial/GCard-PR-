@@ -3,6 +3,7 @@ import { colorImage } from "@/lib/color-images";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { trackClientEvent } from "@/lib/events.functions";
+import { VENDAS_ABERTAS, IMG_ESGOTADO } from "@/lib/vendas";
 import { createFileRoute, Link, useNavigate, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, Minus, Plus, ShieldCheck, ShoppingBag, Truck, Wallet } from "lucide-react";
@@ -103,17 +104,17 @@ export function ProdutoView(p: ProdutoViewProps) {
           <div className="gp-grid">
             <div className="col" style={{ gap: 12 }}>
               <div className="gp-stage">
-                <img key={stage} src={stage} alt={p.name} style={p.isBlank || p.isSupply ? { objectFit: "contain", padding: 24 } : undefined} />
+                <img key={stage} src={stage} alt={p.name} style={{ ...(p.isBlank || p.isSupply ? { objectFit: "contain", padding: 24 } : {}), ...(VENDAS_ABERTAS ? {} : IMG_ESGOTADO) }} />
                 <div className="gp-badges">
                   {p.hasNfc && <span className="gp-badge">NFC</span>}
                   {p.hasQr && <span className="gp-badge">QR Code</span>}
-                  {p.soon && <span className="gp-badge">Em breve</span>}
+                  {!VENDAS_ABERTAS ? <span className="gp-badge">Esgotado</span> : p.soon && <span className="gp-badge">Em breve</span>}
                 </div>
               </div>
               {p.gallery.length > 0 && (
                 <div className="gp-thumbs">
                   {[mainImage, ...p.gallery].map((g, i) => (
-                    <button key={`${g}-${i}`} type="button" className={`gp-thumb ${pic === i ? "on" : ""}`} onClick={() => setPic(i)} aria-label={`Foto ${i + 1}`}><img src={g} alt="" /></button>
+                    <button key={`${g}-${i}`} type="button" className={`gp-thumb ${pic === i ? "on" : ""}`} onClick={() => setPic(i)} aria-label={`Foto ${i + 1}`}><img src={g} alt="" style={VENDAS_ABERTAS ? undefined : IMG_ESGOTADO} /></button>
                   ))}
                 </div>
               )}
@@ -136,7 +137,9 @@ export function ProdutoView(p: ProdutoViewProps) {
                 </div>
               )}
 
-              {p.soon ? (
+              {!VENDAS_ABERTAS ? (
+                <button type="button" disabled className="btn block">Esgotado</button>
+              ) : p.soon ? (
                 <button type="button" disabled className="btn block">Em breve</button>
               ) : (
                 <div className="gp-buy">
@@ -231,7 +234,7 @@ export function ProdutoView(p: ProdutoViewProps) {
                 <span className="sm muted">Sem impressão. Cores: cristal, branco, preto e azul. O QR de cada placa é grátis{p.nfcAddonCents ? ` e o chip custa ${money(p.nfcAddonCents)}` : ""}. Veja o passo a passo, com gabaritos e checklist de teste.</span>
                 <div className="row wrap" style={{ gap: 8 }}>
                   <Link to="/personalizar" className="btn">Veja o passo a passo</Link>
-                  {p.kitParam && <Link to="/comprar" search={{ kit: p.kitParam }} className="btn primary">Comprar o kit para personalizar</Link>}
+                  {VENDAS_ABERTAS && p.kitParam && <Link to="/comprar" search={{ kit: p.kitParam }} className="btn primary">Comprar o kit para personalizar</Link>}
                 </div>
               </div>
             </section>

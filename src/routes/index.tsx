@@ -6,6 +6,7 @@ import { money } from "@/lib/pricing";
 import { COMPANY } from "@/lib/company";
 import { Testimonials } from "@/components/Testimonials";
 import { DeliveryTimes, SiteFooter, SiteHeader } from "@/components/site/SiteChrome";
+import { VENDAS_ABERTAS, IMG_ESGOTADO } from "@/lib/vendas";
 import { MERCADO_LIVRE_LINKS, PRODUCT_IMAGES, SHOW_MERCADO_LIVRE, catalogQuery, minKitPriceCents, plansFrom, productsFrom, resaleLines } from "@/lib/site-catalog";
 import { PIX_DISCOUNT_PCT, PIX_DISCOUNT_UNTIL_LABEL, pixDiscountActive } from "@/lib/promo";
 import heroCartao from "@/assets/gcard-pro-hero-barbearia.jpeg";
@@ -185,7 +186,7 @@ export function HomeView({ minQty, lines, heroImage, pixLabel }: HomeViewProps) 
                   Vendemos <b>só kits, a partir de {minQty} unidades</b>, de cartão de bolso NFC e placa de acrílico 10×10 com QR Code e NFC, com a arte pronta. Você configura o link de cada cliente e troca quando quiser, sem reimprimir.
                 </p>
                 <div className="row wrap" style={{ gap: 8, marginTop: 20 }}>
-                  <Link to="/produtos" className="btn primary" data-analytics-event="begin_checkout" data-analytics-label="hero">Comprar meu kit <ArrowRight size={16} /></Link>
+                  {VENDAS_ABERTAS ? <Link to="/produtos" className="btn primary" data-analytics-event="begin_checkout" data-analytics-label="hero">Comprar meu kit <ArrowRight size={16} /></Link> : <button type="button" disabled className="btn block">Esgotado</button>}
                   <Link to="/" hash="precos" className="btn">Ver preços dos kits</Link>
                 </div>
                 <p className="xs muted" style={{ marginTop: 12 }}>A partir de {minQty} unidades · Frete grátis · Pix, cartão e boleto · Produção de segunda a sexta</p>
@@ -223,7 +224,7 @@ export function HomeView({ minQty, lines, heroImage, pixLabel }: HomeViewProps) 
             <div className="gl-grid rv">
               {lines.map((l) => (
                 <Link key={l.slug} to="/produtos/$slug" params={{ slug: l.slug }} className="gl-card" style={{ textDecoration: "none", color: "inherit" }}>
-                  <div className="gl-cardimg"><img src={l.image} alt={l.label} loading="lazy" draggable={false} /></div>
+                  <div className="gl-cardimg"><img src={l.image} alt={l.label} loading="lazy" draggable={false} style={VENDAS_ABERTAS ? undefined : IMG_ESGOTADO} />{!VENDAS_ABERTAS && <div className="gp-badges"><span className="gp-badge">Esgotado</span></div>}</div>
                   <div className="col" style={{ gap: 3, padding: "12px 14px 16px", textAlign: "left" }}>
                     <b>{l.label}</b>
                     <span className="xs muted">{l.note}</span>
@@ -306,7 +307,7 @@ export function HomeView({ minQty, lines, heroImage, pixLabel }: HomeViewProps) 
               <h2 className="lp-h2">Pronto para revender 5 estrelas?</h2>
               <p className="lp-sub" style={{ margin: "10px auto 0" }}>Entre no Grupo de Network, gratuito: converse com outras pessoas sobre plaquinhas, bio sites e outros negócios, e fique por dentro das novidades.</p>
               <div className="row wrap" style={{ gap: 8, justifyContent: "center", marginTop: 16 }}>
-                <Link to="/produtos" className="btn primary" data-analytics-event="begin_checkout" data-analytics-label="cta final">Comprar meu kit <ArrowRight size={16} /></Link>
+                {VENDAS_ABERTAS ? <Link to="/produtos" className="btn primary" data-analytics-event="begin_checkout" data-analytics-label="cta final">Comprar meu kit <ArrowRight size={16} /></Link> : <button type="button" disabled className="btn block">Esgotado</button>}
                 <a href="https://discord.gg/CnxUbdgbNG" data-analytics-event="generate_lead" data-analytics-label="grupo network" target="_blank" rel="noopener noreferrer" className="btn">Entrar no Grupo de Network</a>
               </div>
             </div>
