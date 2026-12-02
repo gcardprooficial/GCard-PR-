@@ -6,6 +6,7 @@ import { untyped } from "@/lib/db-untyped";
 import { OrderEmailStatus, type EmailEventRow } from "@/components/OrderEmailStatus";
 import { PhoneScanPanel } from "@/components/PhoneScanPanel";
 import { beep } from "@/lib/beep";
+import { codeProductIds, codeQuantity, isMixedOrder, noCodeQuantity, orderHasCodes } from "@/lib/order-codes";
 import { addScannedCode, parseScanned, scanGap, scanGapLabel, type ScanStatus } from "@/lib/scan-cap";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -105,6 +106,7 @@ type OrderRow = {
   first_touch: { utm_source?: string; utm_medium?: string; utm_campaign?: string; referrer_host?: string } | null;
   businesses: { name: string; review_url: string } | null;
   order_items: {
+    product_id: string | null;
     product_name: string;
     quantity: number;
     products: { image_url: string | null; is_blank: boolean; has_qr: boolean; is_supply?: boolean } | null;
@@ -145,9 +147,9 @@ function stageOf(r: { payment_status: string; fulfillment_status: string }): Sta
   return "a_produzir";
 }
 
-/** Pedido sem placas com código: acrílico puro e cartão de PVC (só NFC) não têm lote. */
+/** Pedido sem nenhuma placa com código (só NFC, acrílico liso ou cartão de PVC): não tem lote. Pedido misto TEM lote, só dos itens com código. */
 function hasNoCodes(r: OrderRow): boolean {
-  return r.order_items.some((it) => it.products?.is_blank || it.products?.has_qr === false);
+  return !orderHasCodes(r.order_items);
 }
 
 function timeAgo(iso: string): string {
@@ -432,7 +434,7 @@ function Orders() {
     const { data, error } = await supabase
       .from("orders")
       .select(
-        "id, order_number, created_at, kind, customer_name, customer_email, customer_phone, customer_document, quantity, total_cents, payment_status, payment_provider, fulfillment_status, tracking_code, tracking_carrier, shipping_status, me_order_id, ship_street, ship_number, ship_complement, ship_district, ship_city, ship_state, ship_zip, internal_notes, first_touch, businesses(name, review_url), order_items(product_name, quantity, products(image_url, is_blank, has_qr, is_supply))",
+        "id, order_number, created_at, kind, customer_name, customer_email, customer_phone, customer_document, quantity, total_cents, payment_status, payment_provider, fulfillment_status, tracking_code, tracking_carrier, shipping_status, me_order_id, ship_street, ship_number, ship_complement, ship_district, ship_city, ship_state, ship_zip, internal_notes, first_touch, businesses(name, review_url), order_items(product_id, product_name, quantity, products(image_url, is_blank, has_qr, is_supply))",
       )
       .order("created_at", { ascending: false })
       .limit(500);
@@ -510,13 +512,14 @@ function Orders() {
 
   /** Soma uma placa lida ao lote do pedido: trava na quantidade (não aceita a seguinte) e fecha o bipador quando completa. */
   function addScan(code: string, row: OrderRow): ScanStatus {
-    const r = addScannedCode(scanRef.current, code, row.quantity);
+    const qtd = codeQuantity(row.order_items);
+    const r = addScannedCode(scanRef.current, code, qtd);
     if (r.status === "ok" || r.status === "complete") setScanText(r.text);
     if (r.status === "complete") {
-      toast.success(`Completo: ${row.quantity} de ${row.quantity} placas. O bipador foi fechado.`);
+      toast.success(`Completo: ${qtd} de ${qtd} placas. O bipador foi fechado.`);
       setCameraOpenFor(null);
     }
-    if (r.status === "over") toast.error(`O pedido tem ${row.quantity} un. e já está completo. Essa placa não entrou.`);
+    if (r.status === "over") toast.error(`O pedido tem ${qtd} placas com código e já está completo. Essa placa não entrou.`);
     return r.status;
   }
   const runGetFreightQuotes = useServerFn(getOrderFreightQuotes);
@@ -601,20 +604,22 @@ function Orders() {
 
   async function generateBatchForOrder(row: OrderRow) {
     setGeneratingFor(row.id);
-    const { data: items, error: itemsError } = await supabase
-      .from("order_items")
-      .select("product_id, quantity")
-      .eq("order_id", row.id);
-    const productId = items?.[0]?.product_id;
-    if (itemsError || !productId) {
+    const productIds = codeProductIds(row.order_items);
+    const productId = productIds[0];
+    if (!productId) {
       setGeneratingFor(null);
-      toast.error("Não encontrei o produto deste pedido.");
+      toast.error("Este pedido não tem placa com código para montar lote.");
+      return;
+    }
+    if (productIds.length > 1) {
+      setGeneratingFor(null);
+      toast.error("Este pedido tem mais de um produto com código. Fale com o Leonardo para montar um lote por produto.");
       return;
     }
     const { data: batchId, error } = await supabase.rpc("allocate_batch_from_stock", {
       _label: `Pedido #${row.order_number}`,
       _product_id: productId,
-      _quantity: row.quantity,
+      _quantity: codeQuantity(row.order_items),
       _owner_email: row.customer_email,
       _unit_cost_cents: 0,
     });
@@ -633,7 +638,7 @@ function Orders() {
       action: "allocate_batch_from_stock",
       entity: "batches",
       entity_id: String(batchId),
-      details: { order_id: row.id, quantity: row.quantity },
+      details: { order_id: row.id, quantity: codeQuantity(row.order_items) },
     });
     try {
       await runSendOrderEmail({ data: { orderId: row.id, event: "lote_criado" } });
@@ -648,8 +653,9 @@ function Orders() {
   // Monta o lote com as placas que foram escaneadas de verdade (cole os links /r/... ou os tokens).
   async function assignScannedPlates(row: OrderRow) {
     const { hex, shorts } = parseScanned(scanText);
-    if (hex.size + shorts.size !== row.quantity) {
-      toast.error(`Encontrei ${hex.size + shorts.size} código(s), mas o pedido tem ${row.quantity} un.`);
+    const qtd = codeQuantity(row.order_items);
+    if (hex.size + shorts.size !== qtd) {
+      toast.error(`Encontrei ${hex.size + shorts.size} código(s), mas o pedido tem ${qtd} placas com código.`);
       return;
     }
     setGeneratingFor(row.id);
@@ -671,19 +677,21 @@ function Orders() {
       }
       for (const f of foundPlates) tokens.add(f.token);
     }
-    if (tokens.size !== row.quantity) {
+    if (tokens.size !== qtd) {
       setGeneratingFor(null);
       toast.error("Um mesmo código foi informado duas vezes (link e código curto da mesma placa).");
       return;
     }
-    const { data: items } = await supabase
-      .from("order_items")
-      .select("product_id")
-      .eq("order_id", row.id);
-    const productId = items?.[0]?.product_id;
+    const productIds = codeProductIds(row.order_items);
+    const productId = productIds[0];
     if (!productId) {
       setGeneratingFor(null);
-      toast.error("Não encontrei o produto deste pedido.");
+      toast.error("Este pedido não tem placa com código para montar lote.");
+      return;
+    }
+    if (productIds.length > 1) {
+      setGeneratingFor(null);
+      toast.error("Este pedido tem mais de um produto com código. Fale com o Leonardo para montar um lote por produto.");
       return;
     }
     const rpc = (
@@ -960,7 +968,9 @@ function Orders() {
                     : "bg-g-blue/15 text-foreground"
                 }`}
               >
-                {r.order_items.some((it) => it.products?.is_blank)
+                {isMixedOrder(r.order_items)
+                  ? `PEDIDO MISTO — ${codeQuantity(r.order_items)} placa(s) com QR para vincular no lote + ${noCodeQuantity(r.order_items)} un. só NFC ou sem código (só separar e enviar)`
+                  : r.order_items.some((it) => it.products?.is_blank)
                   ? "ACRÍLICO SEM ARTE — separar cor e quantidade. Se o cliente escolheu QR (item \"Código QR para ativar\"), os códigos saem sozinhos no pagamento e ele baixa em /ativar; o chip NFC vai vazio"
                   : r.order_items.some((it) => it.products?.is_supply)
                     ? "PRODUTO NFC DE REVENDA (tag ou placa com arte) — separar na quantidade pedida; sem lote e sem código. Só enviar"
@@ -1041,7 +1051,10 @@ function Orders() {
                     !hasNoCodes(r) && (
                     <div className="mt-2 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm text-amber-800">Pago, mas ainda sem lote.</p>
+                        <p className="text-sm text-amber-800">
+                          Pago, mas ainda sem lote.
+                          {isMixedOrder(r.order_items) && ` Vincule só as ${codeQuantity(r.order_items)} placas com QR; as outras ${noCodeQuantity(r.order_items)} un. não levam código.`}
+                        </p>
                         <Button
                           size="sm"
                           onClick={() => {
@@ -1066,7 +1079,7 @@ function Orders() {
                       {scanOpenFor === r.id && (
                         <div className="rounded-xl border border-border bg-muted/60 p-3">
                           <p className="text-xs text-muted-foreground">
-                            Cole os {r.quantity} códigos das placas (GCARD-00001) ou os links escaneados
+                            Cole os {codeQuantity(r.order_items)} códigos das placas (GCARD-00001) ou os links escaneados
                             (gcardpro.com.br/r/…), um por linha. As placas precisam estar livres no estoque.
                           </p>
                           <Button
@@ -1080,7 +1093,7 @@ function Orders() {
                           <textarea
                             value={scanText}
                             onChange={(e) => setScanText(e.target.value)}
-                            rows={Math.min(12, Math.max(4, r.quantity))}
+                            rows={Math.min(12, Math.max(4, codeQuantity(r.order_items)))}
                             className="mt-2 w-full rounded-lg border border-input bg-background p-2 font-mono text-xs"
                             placeholder="Um código por linha, ex.: GCARD-00007"
                           />
@@ -1097,16 +1110,16 @@ function Orders() {
                             <Button
                               size="sm"
                               className="h-8 rounded-lg text-xs"
-                              disabled={generatingFor === r.id || scanGap(scanText, r.quantity) !== 0}
+                              disabled={generatingFor === r.id || scanGap(scanText, codeQuantity(r.order_items)) !== 0}
                               onClick={() => void assignScannedPlates(r)}
-                              title={scanGap(scanText, r.quantity) !== 0 ? "O lote só monta com a quantidade exata do pedido" : undefined}
+                              title={scanGap(scanText, codeQuantity(r.order_items)) !== 0 ? "O lote só monta com a quantidade exata do pedido" : undefined}
                             >
                               {generatingFor === r.id ? "Montando…" : "Montar lote"}
                             </Button>
                             <span className="text-xs text-muted-foreground">
-                              {parseScanned(scanText).hex.size + parseScanned(scanText).shorts.size} / {r.quantity} códigos ·{" "}
-                              <span className={scanGap(scanText, r.quantity) === 0 ? "font-semibold text-green-600" : "font-semibold text-amber-600"}>
-                                {scanGapLabel(scanText, r.quantity)}
+                              {parseScanned(scanText).hex.size + parseScanned(scanText).shorts.size} / {codeQuantity(r.order_items)} códigos ·{" "}
+                              <span className={scanGap(scanText, codeQuantity(r.order_items)) === 0 ? "font-semibold text-green-600" : "font-semibold text-amber-600"}>
+                                {scanGapLabel(scanText, codeQuantity(r.order_items))}
                               </span>
                             </span>
                           </div>
