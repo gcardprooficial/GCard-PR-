@@ -6,16 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { untyped } from "@/lib/db-untyped";
 import { beep } from "@/lib/beep";
 import type { ScanStatus } from "@/lib/scan-cap";
+import { extractPlateCode } from "@/lib/plate-code";
 import { createScanSession, endScanSession, pollScanSession } from "@/lib/scan-session.functions";
-
-/** Aceita o que a placa guarda: URL /r/<token>, GCARD-00001 ou o token em hex. Outra coisa (código de barras de rastreio, etc.) é ignorada. */
-export function extractPlateCode(raw: string): string | null {
-  const m = raw.match(/\/r\/([A-Za-z0-9_-]{4,64})/);
-  if (m) return m[1]!.toLowerCase();
-  if (/^GCARD-\d{5}$/i.test(raw)) return raw.toUpperCase();
-  if (/^[0-9a-f]{32}$/i.test(raw)) return raw.toLowerCase();
-  return null;
-}
 
 /** PC: mostra um QR; o celular abre o link e vira o bipador (câmera boa, lanterna, foco contínuo). Os códigos chegam aqui. */
 export function PhoneScanPanel({ onScan, already, onBack }: { onScan: (code: string) => ScanStatus | void; already: Set<string>; onBack: () => void }) {

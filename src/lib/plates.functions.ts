@@ -8,6 +8,29 @@ async function admin() {
   return untyped(supabaseAdmin);
 }
 
+type OwnedBatch = {
+  id: string;
+  owner_user_id: string | null;
+  quantity: number;
+  owner_order_id?: string | null;
+  code?: string;
+  direct_sale: boolean;
+};
+
+/** Lê o lote. Se a migração de venda avulsa ainda não rodou, segue sem a coluna (não quebra o revendedor). */
+async function loadBatch(db: ReturnType<typeof untyped>, batchId: string): Promise<OwnedBatch | null> {
+  const full = await db
+    .from("batches")
+    .select("id, owner_user_id, quantity, owner_order_id, code, direct_sale")
+    .eq("id", batchId)
+    .maybeSingle();
+  if (!full.error) return (full.data ?? null) as OwnedBatch | null;
+  if (!/direct_sale/i.test(String(full.error.message ?? ""))) throw full.error;
+  const plain = await db.from("batches").select("id, owner_user_id, quantity, owner_order_id, code").eq("id", batchId).maybeSingle();
+  if (plain.error) throw plain.error;
+  return plain.data ? ({ ...plain.data, direct_sale: false } as OwnedBatch) : null;
+}
+
 /** Confere que o código está num lote que pertence a quem chamou. Devolve o código e o lote. */
 async function ownedPlate(db: ReturnType<typeof untyped>, plateId: string, userId: string) {
   const { data: plate } = await db
@@ -16,8 +39,9 @@ async function ownedPlate(db: ReturnType<typeof untyped>, plateId: string, userI
     .eq("id", plateId)
     .maybeSingle();
   if (!plate?.batch_id) throw new Error("Código não encontrado.");
-  const { data: batch } = await db.from("batches").select("id, owner_user_id, quantity").eq("id", plate.batch_id).maybeSingle();
+  const batch = await loadBatch(db, plate.batch_id);
   if (!batch || batch.owner_user_id !== userId) throw new Error("Esse código não é seu.");
+  if (batch.direct_sale) throw new Error("Essa placa é uma venda avulsa. Edite em Placas vendidas avulsas, no painel admin.");
   return { plate, batch } as { plate: { id: string; short_code: string; batch_id: string; plus_created: boolean }; batch: { id: string; quantity: number } };
 }
 
@@ -92,8 +116,9 @@ export const releaseBatch = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ batchId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const db = await admin();
-    const { data: batch } = await db.from("batches").select("id, code, owner_user_id, owner_order_id").eq("id", data.batchId).maybeSingle();
+    const batch = await loadBatch(db, data.batchId);
     if (!batch || batch.owner_user_id !== context.userId) throw new Error("Esse grupo não é seu.");
+    if (batch.direct_sale) throw new Error("O grupo de vendas avulsas não se remove por aqui. Use Placas vendidas avulsas no painel admin.");
     // Lote de compra (placas já impressas e enviadas): quem remove é a equipe, nunca o cliente.
     if (batch.owner_order_id) throw new Error("Esse grupo veio de uma compra e não pode ser removido por aqui. Fale com o suporte.");
     const { data: plates } = await db.from("plates").select("id, short_code, plus_created").eq("batch_id", batch.id);

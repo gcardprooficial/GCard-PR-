@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-export type PanelUser = { userId: string; email: string };
+export type PanelUser = { userId: string; email: string; isAdmin: boolean };
 
 // Lives outside the route files: importing a route file's exports from a sibling
 // route file can end up with two module instances (and two Contexts), which made
