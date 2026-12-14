@@ -35,6 +35,7 @@ import { Route as PagamentoPixRouteImport } from './routes/pagamento.pix'
 import { Route as PagamentoRetornoRouteImport } from './routes/pagamento.retorno'
 import { Route as PainelIndexRouteImport } from './routes/painel.index'
 import { Route as PainelAfiliadosRouteImport } from './routes/painel.afiliados'
+import { Route as PainelAvulsasRouteImport } from './routes/painel.avulsas'
 import { Route as PainelCalculadoraRouteImport } from './routes/painel.calculadora'
 import { Route as PainelClientesRouteImport } from './routes/painel.clientes'
 import { Route as PainelConciliacaoRouteImport } from './routes/painel.conciliacao'
@@ -205,6 +206,11 @@ const PainelIndexRoute = PainelIndexRouteImport.update({
 const PainelAfiliadosRoute = PainelAfiliadosRouteImport.update({
   id: '/afiliados',
   path: '/afiliados',
+  getParentRoute: () => PainelRoute,
+} as any)
+const PainelAvulsasRoute = PainelAvulsasRouteImport.update({
+  id: '/avulsas',
+  path: '/avulsas',
   getParentRoute: () => PainelRoute,
 } as any)
 const PainelCalculadoraRoute = PainelCalculadoraRouteImport.update({
@@ -419,6 +425,7 @@ export interface FileRoutesByFullPath {
   '/pagamento/pix': typeof PagamentoPixRoute
   '/pagamento/retorno': typeof PagamentoRetornoRoute
   '/painel/afiliados': typeof PainelAfiliadosRoute
+  '/painel/avulsas': typeof PainelAvulsasRoute
   '/painel/calculadora': typeof PainelCalculadoraRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/conciliacao': typeof PainelConciliacaoRoute
@@ -482,6 +489,7 @@ export interface FileRoutesByTo {
   '/pagamento/pix': typeof PagamentoPixRoute
   '/pagamento/retorno': typeof PagamentoRetornoRoute
   '/painel/afiliados': typeof PainelAfiliadosRoute
+  '/painel/avulsas': typeof PainelAvulsasRoute
   '/painel/calculadora': typeof PainelCalculadoraRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/conciliacao': typeof PainelConciliacaoRoute
@@ -548,6 +556,7 @@ export interface FileRoutesById {
   '/pagamento/pix': typeof PagamentoPixRoute
   '/pagamento/retorno': typeof PagamentoRetornoRoute
   '/painel/afiliados': typeof PainelAfiliadosRoute
+  '/painel/avulsas': typeof PainelAvulsasRoute
   '/painel/calculadora': typeof PainelCalculadoraRoute
   '/painel/clientes': typeof PainelClientesRoute
   '/painel/conciliacao': typeof PainelConciliacaoRoute
@@ -615,6 +624,7 @@ export interface FileRouteTypes {
     | '/pagamento/pix'
     | '/pagamento/retorno'
     | '/painel/afiliados'
+    | '/painel/avulsas'
     | '/painel/calculadora'
     | '/painel/clientes'
     | '/painel/conciliacao'
@@ -678,6 +688,7 @@ export interface FileRouteTypes {
     | '/pagamento/pix'
     | '/pagamento/retorno'
     | '/painel/afiliados'
+    | '/painel/avulsas'
     | '/painel/calculadora'
     | '/painel/clientes'
     | '/painel/conciliacao'
@@ -743,6 +754,7 @@ export interface FileRouteTypes {
     | '/pagamento/pix'
     | '/pagamento/retorno'
     | '/painel/afiliados'
+    | '/painel/avulsas'
     | '/painel/calculadora'
     | '/painel/clientes'
     | '/painel/conciliacao'
@@ -1006,6 +1018,13 @@ declare module '@tanstack/react-router' {
       path: '/afiliados'
       fullPath: '/painel/afiliados'
       preLoaderRoute: typeof PainelAfiliadosRouteImport
+      parentRoute: typeof PainelRoute
+    }
+    '/painel/avulsas': {
+      id: '/painel/avulsas'
+      path: '/avulsas'
+      fullPath: '/painel/avulsas'
+      preLoaderRoute: typeof PainelAvulsasRouteImport
       parentRoute: typeof PainelRoute
     }
     '/painel/calculadora': {
@@ -1291,6 +1310,7 @@ const GuiaRouteWithChildren = GuiaRoute._addFileChildren(GuiaRouteChildren)
 
 interface PainelRouteChildren {
   PainelAfiliadosRoute: typeof PainelAfiliadosRoute
+  PainelAvulsasRoute: typeof PainelAvulsasRoute
   PainelCalculadoraRoute: typeof PainelCalculadoraRoute
   PainelClientesRoute: typeof PainelClientesRoute
   PainelConciliacaoRoute: typeof PainelConciliacaoRoute
@@ -1315,6 +1335,7 @@ interface PainelRouteChildren {
 
 const PainelRouteChildren: PainelRouteChildren = {
   PainelAfiliadosRoute: PainelAfiliadosRoute,
+  PainelAvulsasRoute: PainelAvulsasRoute,
   PainelCalculadoraRoute: PainelCalculadoraRoute,
   PainelClientesRoute: PainelClientesRoute,
   PainelConciliacaoRoute: PainelConciliacaoRoute,

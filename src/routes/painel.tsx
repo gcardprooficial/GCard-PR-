@@ -23,13 +23,13 @@ export const Route = createFileRoute("/painel")({
 
 // Administração no desenho do protótipo: 9 grupos; as telas parecidas viram abas dentro do grupo.
 // Cada aba é uma tela que já existe (nenhum endereço mudou).
-type PTab = { to: string; label: string; exact?: boolean };
+type PTab = { to: string; label: string; exact?: boolean; adminOnly?: boolean };
 type PGroup = { key: string; label: string; icon: LucideIcon; tabs: PTab[]; extra?: string[] };
 
 const GROUPS: PGroup[] = [
   { key: "visao", label: "Visão geral", icon: LayoutDashboard, tabs: [{ to: "/painel/visao-geral", label: "Visão geral" }] },
   { key: "suporte", label: "Suporte", icon: Headset, tabs: [{ to: "/painel/suporte", label: "Chat do site" }] },
-  { key: "vendas", label: "Vendas", icon: ClipboardList, extra: ["/painel/dossie"], tabs: [{ to: "/painel", label: "Pedidos", exact: true }, { to: "/painel/clientes", label: "Clientes" }, { to: "/painel/relatorios", label: "Relatórios" }] },
+  { key: "vendas", label: "Vendas", icon: ClipboardList, extra: ["/painel/dossie"], tabs: [{ to: "/painel", label: "Pedidos", exact: true }, { to: "/painel/clientes", label: "Clientes" }, { to: "/painel/relatorios", label: "Relatórios" }, { to: "/painel/avulsas", label: "Avulsas", adminOnly: true }] },
   { key: "producao", label: "Produção", icon: Factory, tabs: [{ to: "/painel/lotes", label: "Lotes" }, { to: "/painel/placas", label: "Placas" }, { to: "/painel/estoque", label: "Estoque" }, { to: "/painel/frete", label: "Frete por estado" }] },
   { key: "leituras", label: "Leituras", icon: ScanLine, tabs: [{ to: "/painel/scans", label: "Scans" }, { to: "/painel/estatisticas", label: "Estatísticas (Plus)" }] },
   { key: "dinheiro", label: "Dinheiro", icon: Wallet, tabs: [{ to: "/painel/financeiro", label: "Financeiro" }, { to: "/painel/calculadora", label: "Calculadora" }, { to: "/painel/contador", label: "Contador" }, { to: "/painel/conciliacao", label: "Conciliação MP" }] },
@@ -46,6 +46,7 @@ function PanelLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [isTeam, setIsTeam] = useState<boolean | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [menuOpen, setMenuOpen] = useState(false);
   const { theme, toggle } = useV2Theme();
@@ -68,13 +69,18 @@ function PanelLayout() {
   useEffect(() => {
     if (!session) {
       setIsTeam(null);
+      setIsAdmin(false);
       return;
     }
     supabase
       .from("user_roles")
       .select("role")
       .in("role", ["admin", "staff"])
-      .then(({ data }) => setIsTeam((data?.length ?? 0) > 0));
+      .then(({ data }) => {
+        const roles = data ?? [];
+        setIsTeam(roles.length > 0);
+        setIsAdmin(roles.some((r) => r.role === "admin"));
+      });
   }, [session]);
 
   // Aviso de conversas esperando resposta no menu Suporte: confere a cada 30 s com a aba à vista.
@@ -132,14 +138,14 @@ function PanelLayout() {
     <div className="v2 gpanel">
       <div className="app">
         <aside className="side">{nav}</aside>
-        <PanelCtx.Provider value={{ userId: session.user.id, email: session.user.email ?? "" }}>
+        <PanelCtx.Provider value={{ userId: session.user.id, email: session.user.email ?? "", isAdmin }}>
           <main className="main">
             <div className="topwash" />
             <div className="frame">
               <DomainExpiryBanner />
-              {current && current.tabs.length > 1 && (
+              {current && current.tabs.filter((t) => !t.adminOnly || isAdmin).length > 1 && (
                 <div className="seg mb">
-                  {current.tabs.map((t) => (
+                  {current.tabs.filter((t) => !t.adminOnly || isAdmin).map((t) => (
                     <Link key={t.to} to={t.to} className={`chip ${tabActive(t, pathname) ? "on" : ""}`}>{t.label}</Link>
                   ))}
                 </div>
